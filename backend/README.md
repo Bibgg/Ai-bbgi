@@ -18,11 +18,11 @@ Set `MONGODB_URI`, `AUTH_JWT_SECRET` (a long random secret), and at least one pr
 
 Add provider keys as backend environment secrets only:
 
-- `GROQ_API_KEY` / `GROQ_MODEL`
+- `GROQ_API_KEY` / `GROQ_MODEL` (also set `ENABLE_GROQ_PROVIDER=true`; disabled by default because this API may be billable)
 - `GEMINI_API_KEY` / `GEMINI_MODEL`
 - `OPENROUTER_API_KEY` / `OPENROUTER_MODEL`
 
-Default routing order is `openrouter,gemini,groq`; change `AI_PROVIDER_ORDER` to reorder it. If the selected provider is unavailable or rate-limited, BIGICO AI tries the next configured provider. The API response identifies the actual provider and model. Client requests cannot supply arbitrary model IDs, so the backend owner controls which models may incur usage.
+Default routing order is `openrouter,gemini,groq`; change `AI_PROVIDER_ORDER` to reorder it. Groq is excluded unless `ENABLE_GROQ_PROVIDER=true` is explicitly set. If the selected provider is unavailable or rate-limited, BIGICO AI tries the next configured provider. The API response identifies the actual provider and model. Client requests cannot supply arbitrary model IDs, so the backend owner controls which models may incur usage.
 
 Free-tier availability, quotas, model IDs, and terms are controlled by each provider and can change without notice. A fallback is only possible when another provider key is configured and has remaining quota. Do not promise uninterrupted free access.
 
