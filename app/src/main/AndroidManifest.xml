@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
-        android:label="Ai-BBGI"
+        android:label="BIGICO AI"
         android:theme="@style/Theme.AiBBGI"
         android:usesCleartextTraffic="true">
         <activity android:name=".SettingsActivity" android:exported="false" />
