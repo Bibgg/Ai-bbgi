@@ -16,7 +16,7 @@ const PROVIDERS = {
     label: 'Google Gemini',
     envKey: 'GEMINI_API_KEY',
     modelEnv: 'GEMINI_MODEL',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-2.5-flash-lite',
     endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/',
     protocol: 'gemini'
   },
@@ -24,7 +24,7 @@ const PROVIDERS = {
     label: 'OpenRouter',
     envKey: 'OPENROUTER_API_KEY',
     modelEnv: 'OPENROUTER_MODEL',
-    defaultModel: 'google/gemma-3-27b-it:free',
+    defaultModel: 'openrouter/free',
     endpoint: 'https://openrouter.ai/api/v1/chat/completions',
     protocol: 'openai'
   }
@@ -54,7 +54,7 @@ function orderedProviders(preferred) {
   }
   const configuredOrder = clean(process.env.AI_PROVIDER_ORDER, 200)
     .split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
-  const order = configuredOrder.length ? configuredOrder : ['groq', 'gemini', 'openrouter'];
+  const order = configuredOrder.length ? configuredOrder : ['openrouter', 'gemini', 'groq'];
   return order.map((id) => available.find((item) => item.id === id)).filter(Boolean)
     .concat(available.filter((item) => !order.includes(item.id)));
 }
