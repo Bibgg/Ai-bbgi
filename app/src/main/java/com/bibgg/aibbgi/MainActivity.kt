@@ -175,7 +175,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(if (role == "user") Color.rgb(42, 48, 62) else Color.rgb(29, 33, 42))
         }
         card.addView(TextView(this).apply {
-            this.text = if (role == "user") "YOU" else "AI-BBGI"
+            this.text = if (role == "user") "YOU" else "BIGICO AI"
             textSize = 11f; setTextColor(Color.rgb(185, 166, 255))
         })
         card.addView(TextView(this).apply {
@@ -236,7 +236,7 @@ class MainActivity : AppCompatActivity() {
             text = "Copy Code"
             setOnClickListener {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Ai-BBGI code", source))
+                clipboard.setPrimaryClip(ClipData.newPlainText("BIGICO AI code", source))
                 Toast.makeText(this@MainActivity, "Code copied", Toast.LENGTH_SHORT).show()
             }
         })
