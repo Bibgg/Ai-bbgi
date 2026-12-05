@@ -106,6 +106,8 @@ function verifyGuestToken(token) {
   try { actual = Buffer.from(parts[2], 'base64url'); } catch { return null; }
   if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
   try {
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    if (header.alg !== 'HS256' || header.typ !== 'JWT') return null;
     const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
     if (!payload.sub || !Number.isFinite(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) return null;
     return payload;
@@ -345,7 +347,7 @@ async function connectMongo() {
   }
   try {
     await mongoose.connect(uri, {
-      dbName: process.env.MONGODB_DB_NAME || 'AIBBGI',
+      dbName: process.env.MONGODB_DB_NAME || 'KedarAI',
       serverSelectionTimeoutMS: 10000,
       maxPoolSize: 10,
       minPoolSize: 0
