@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  ai-bbgi-api:
+    build: .
+    container_name: ai-bbgi-api
+    ports:
+      - "8000:8000"
+    environment:
+      - TG_BOT_TOKEN=${TG_BOT_TOKEN}
+      - SUPABASE_URL=${SUPABASE_URL}
+      - LLAMA_MODEL=${LLAMA_MODEL}
+    volumes:
+      - ./models:/app/models
+    restart: unless-stopped
+
+  ai-bbgi-web:
+    build: ./client-web
+    container_name: ai-bbgi-web
+    ports:
+      - "3000:80"
+    depends_on:
+      - ai-bbgi-api
+    restart: unless-stopped
+
+  redis:
+    image: redis:alpine
+    container_name: ai-bbgi-redis
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
