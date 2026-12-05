@@ -135,8 +135,6 @@ class MainActivity : AppCompatActivity() {
                     if ((role == "assistant" || role == "user") && content.isNotBlank()) restored.add(role to content)
                 }
                 runOnUiThread {
-                    localHistory.clear()
-                    localHistory.addAll(restored)
                     binding.messageList.removeAllViews()
                     restored.forEach { (role, content) ->
                         if (role == "assistant") showAssistant(content) else showText("user", content)
