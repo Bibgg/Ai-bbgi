@@ -4,11 +4,13 @@
   "private": true,
   "description": "BIGICO AI multi-provider third-party AI backend",
   "main": "server.js",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js"
+    "check": "node --check server.js && node --check providers.js"
   },
   "dependencies": {
     "@octokit/rest": "^21.1.1",
