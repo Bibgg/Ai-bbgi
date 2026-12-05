@@ -32,7 +32,6 @@ class MainActivity : AppCompatActivity() {
         .readTimeout(90, TimeUnit.SECONDS).writeTimeout(30, TimeUnit.SECONDS).build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private var sessionId: String? = null
-    private val localHistory = mutableListOf<Pair<String, String>>()
     private var busy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,7 +42,7 @@ class MainActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         binding.sendButton.setOnClickListener { sendMessage() }
         sessionId = SecurePrefs.get(this).getString(SettingsActivity.KEY_SESSION_ID, null)
-        showText("assistant", "नमस्ते! Settings में Render Backend URL और API Key सेट करें। Local Mode के लिए llama.cpp server URL भी दें।")
+        showText("assistant", "नमस्ते! मैं BIGICO AI हूँ। अपने सवाल पूछें — उपलब्ध third-party AI providers में से backend अपने आप सही provider चुनेगा।")
         restoreSessionHistory()
     }
 
@@ -63,8 +62,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() { super.onResume(); updateStatus() }
 
     private fun updateStatus() {
-        val local = SecurePrefs.get(this).getBoolean(SettingsActivity.KEY_LOCAL_MODE, false)
-        binding.providerStatus.text = if (local) "Local preferred · Cloud fallback enabled" else "Cloud mode · Render backend"
+        binding.providerStatus.text = "BIGICO AI · Multi-provider AI APIs"
     }
 
     private fun sendMessage() {
@@ -74,41 +72,25 @@ class MainActivity : AppCompatActivity() {
         val prefs = SecurePrefs.get(this)
         val backend = prefs.getString(SettingsActivity.KEY_BACKEND_URL, "").orEmpty()
         val key = prefs.getString(SettingsActivity.KEY_API_KEY, "").orEmpty()
-        val localModeSelected = prefs.getBoolean(SettingsActivity.KEY_LOCAL_MODE, false)
-        val localServerSelected = prefs.getString(SettingsActivity.KEY_LLAMA_URL, "").orEmpty().isNotBlank()
-        if ((!localModeSelected || !localServerSelected) && (backend.isBlank() || key.isBlank())) {
-            Toast.makeText(this, "Cloud chat के लिए Settings में Backend URL और API Key सेट करें।", Toast.LENGTH_LONG).show()
+        if (backend.isBlank() || key.isBlank()) {
+            Toast.makeText(this, "Settings में BIGICO AI Backend URL और App Key सेट करें।", Toast.LENGTH_LONG).show()
             return
         }
         binding.messageInput.setText("")
         showText("user", prompt)
         busy = true
         binding.sendButton.isEnabled = false
-        binding.providerStatus.text = "Thinking…"
+        binding.providerStatus.text = "BIGICO AI is thinking…"
         Thread {
             try {
-                val localMode = prefs.getBoolean(SettingsActivity.KEY_LOCAL_MODE, false)
-                val localUrl = prefs.getString(SettingsActivity.KEY_LLAMA_URL, "").orEmpty()
-                val result = if (localMode && localUrl.isNotBlank()) {
-                    try {
-                        val memory = if (backend.isNotBlank() && key.isNotBlank()) {
-                            try { getJson("$backend/api/memory", key).optString("memory") } catch (_: Exception) { "" }
-                        } else ""
-                        val answer = callLocal(localUrl, prompt, memory)
-                        persistLocalIfPossible(backend, key, prompt, answer)
-                        AiReply(answer, "local")
-                    } catch (localError: Exception) {
-                        if (backend.isBlank() || key.isBlank()) throw localError
-                        callBackend(backend, key, prompt, "auto")
-                    }
-                } else callBackend(backend, key, prompt, "cloud")
+                val result = callBackend(backend, key, prompt)
                 runOnUiThread {
                     binding.providerStatus.text = "Connected · ${result.provider}"
                     showAssistant(result.text)
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    binding.providerStatus.text = "Connection error"
+                    binding.providerStatus.text = "Provider connection error"
                     showText("assistant", "Error: ${error.message ?: "Unable to connect"}")
                 }
             } finally {
@@ -153,8 +135,6 @@ class MainActivity : AppCompatActivity() {
                     if ((role == "assistant" || role == "user") && content.isNotBlank()) restored.add(role to content)
                 }
                 runOnUiThread {
-                    localHistory.clear()
-                    localHistory.addAll(restored)
                     binding.messageList.removeAllViews()
                     restored.forEach { (role, content) ->
                         if (role == "assistant") showAssistant(content) else showText("user", content)
@@ -178,52 +158,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun callBackend(backend: String, key: String, prompt: String, mode: String): AiReply {
-        val payload = JSONObject().put("message", prompt).put("mode", mode)
+    private fun callBackend(backend: String, key: String, prompt: String): AiReply {
+        val payload = JSONObject().put("message", prompt).put("provider", "auto")
         sessionId?.let { payload.put("sessionId", it) }
         val data = request("$backend/api/chat", key, payload)
         sessionId = data.optString("sessionId").takeIf { it.isNotBlank() }
         sessionId?.let { SecurePrefs.get(this).edit().putString(SettingsActivity.KEY_SESSION_ID, it).apply() }
-        return AiReply(data.getString("reply"), data.optString("provider", "cloud"))
-    }
-
-    private fun callLocal(baseUrl: String, prompt: String, memory: String): String {
-        val endpoint = if (baseUrl.endsWith("/v1/chat/completions")) baseUrl else baseUrl.trimEnd('/') + "/v1/chat/completions"
-        val history = JSONArray()
-        if (memory.isNotBlank()) {
-            history.put(JSONObject().put("role", "system").put("content", "Long-term user context:\n$memory"))
-        }
-        localHistory.forEach { (role, content) ->
-            history.put(JSONObject().put("role", role).put("content", content))
-        }
-        history.put(JSONObject().put("role", "user").put("content", prompt))
-        val payload = JSONObject().put("model", "local-model")
-            .put("messages", history).put("temperature", 0.7).put("stream", false)
-        val request = Request.Builder().url(endpoint).post(payload.toString().toRequestBody(jsonType)).build()
-        http.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) throw IllegalStateException("Local llama.cpp HTTP ${response.code}")
-            val answer = JSONObject(body).optJSONArray("choices")?.optJSONObject(0)
-                ?.optJSONObject("message")?.optString("content").orEmpty()
-            if (answer.isBlank()) throw IllegalStateException("Local model returned an empty response")
-            localHistory.add("user" to prompt)
-            localHistory.add("assistant" to answer)
-            return answer
-        }
-    }
-
-    private fun persistLocalIfPossible(backend: String, key: String, prompt: String, answer: String) {
-        if (backend.isBlank() || key.isBlank()) return
-        try {
-            var id = sessionId
-            if (id == null) id = request("$backend/api/sessions", key, JSONObject().put("title", prompt.take(80))).getString("sessionId")
-            sessionId = id
-            SecurePrefs.get(this).edit().putString(SettingsActivity.KEY_SESSION_ID, id).apply()
-            request("$backend/api/sessions/$id/messages", key,
-                JSONObject().put("role", "user").put("content", prompt).put("provider", "client-local"))
-            request("$backend/api/sessions/$id/messages", key,
-                JSONObject().put("role", "assistant").put("content", answer).put("provider", "client-local"))
-        } catch (_: Exception) { /* Keep local chat available during cloud outages. */ }
+        val providerName = data.optString("providerName", data.optString("provider", "AI API"))
+        return AiReply(data.getString("reply"), providerName)
     }
 
     private fun showText(role: String, text: String) {
@@ -233,7 +175,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(if (role == "user") Color.rgb(42, 48, 62) else Color.rgb(29, 33, 42))
         }
         card.addView(TextView(this).apply {
-            this.text = if (role == "user") "YOU" else "AI-BBGI"
+            this.text = if (role == "user") "YOU" else "BIGICO AI"
             textSize = 11f; setTextColor(Color.rgb(185, 166, 255))
         })
         card.addView(TextView(this).apply {
@@ -294,7 +236,7 @@ class MainActivity : AppCompatActivity() {
             text = "Copy Code"
             setOnClickListener {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("Ai-BBGI code", source))
+                clipboard.setPrimaryClip(ClipData.newPlainText("BIGICO AI code", source))
                 Toast.makeText(this@MainActivity, "Code copied", Toast.LENGTH_SHORT).show()
             }
         })

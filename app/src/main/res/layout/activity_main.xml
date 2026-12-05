@@ -6,7 +6,7 @@
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar" android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize" android:background="#191C23"
-        app:title="Ai-BBGI" app:titleTextColor="#FFFFFF" />
+        app:title="BIGICO AI" app:titleTextColor="#FFFFFF" />
     <TextView
         android:id="@+id/providerStatus" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:paddingStart="16dp"
@@ -29,7 +29,7 @@
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/messageInput" android:layout_width="0dp"
             android:layout_height="wrap_content" android:layout_weight="1"
-            android:background="@drawable/input_background" android:hint="Message Ai-BBGI…"
+            android:background="@drawable/input_background" android:hint="Message BIGICO AI…"
             android:inputType="textCapSentences|textMultiLine" android:maxLines="5"
             android:minLines="1" android:padding="13dp" android:textColor="#FFFFFF"
             android:textColorHint="#9297A3" android:textSize="15sp" />

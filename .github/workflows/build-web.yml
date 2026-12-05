@@ -1,0 +1,61 @@
+name: BIGICO AI Web + Backend Checks
+
+on:
+  push:
+    branches: [main, feature/puterjs-bigico-ai]
+    paths:
+      - "web/**"
+      - "backend/**"
+      - ".github/workflows/build-web.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "backend/**"
+      - ".github/workflows/build-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bigico-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-check:
+    name: Check backend JavaScript
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check API and provider router
+        run: |
+          node --check backend/server.js
+          node --check backend/providers.js
+
+  web-build:
+    name: Build BIGICO AI Web
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        working-directory: web
+        run: npm install
+      - name: Build web app
+        working-directory: web
+        run: npm run build
+      - name: Verify production output
+        run: test -s web/dist/index.html
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: bigico-ai-web-${{ github.run_number }}
+          path: web/dist/
+          if-no-files-found: error
+          retention-days: 30

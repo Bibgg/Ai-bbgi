@@ -1,4 +1,4 @@
-name: Ai-BBGI Android APK
+name: BIGICO AI Android APK
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Android debug APK
+    name: Build BIGICO AI debug APK
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -64,7 +64,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Ai-BBGI-debug-apk-${{ github.run_number }}
+          name: BIGICO-AI-debug-apk-${{ github.run_number }}
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
