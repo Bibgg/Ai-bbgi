@@ -33,7 +33,10 @@ const PROVIDERS = {
 const clean = (value, max = 200) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 
 function availableProviders() {
-  return Object.entries(PROVIDERS).filter(([, config]) => Boolean(clean(process.env[config.envKey], 4000)))
+  return Object.entries(PROVIDERS).filter(([id, config]) => {
+    if (id === 'groq' && process.env.ENABLE_GROQ_PROVIDER !== 'true') return false;
+    return Boolean(clean(process.env[config.envKey], 4000));
+  })
     .map(([id, config]) => ({
       id,
       name: config.label,
