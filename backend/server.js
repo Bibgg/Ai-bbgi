@@ -9,6 +9,7 @@ const helmet = require('helmet');
 const mongoose = require('mongoose');
 const { rateLimit } = require('express-rate-limit');
 const { Octokit } = require('@octokit/rest');
+const { routeAi, availableProviders } = require('./providers');
 
 const app = express();
 app.disable('x-powered-by');
@@ -43,7 +44,7 @@ const messageSchema = new mongoose.Schema({
   ownerId: { type: String, required: true, index: true },
   role: { type: String, enum: ['user', 'assistant', 'system'], required: true },
   content: { type: String, required: true, maxlength: 100000 },
-  provider: { type: String, enum: ['local', 'cloud', 'client-local', 'system'], default: 'system' },
+  provider: { type: String, enum: ['gemini', 'groq', 'openrouter', 'system'], default: 'system' },
   createdAt: { type: Date, default: Date.now, index: true }
 }, { versionKey: false });
 
@@ -105,10 +106,8 @@ app.get('/health', (req, res) => {
     ok: true,
     service: 'ai-bbgi-backend',
     database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-    ai: {
-      localConfigured: Boolean(process.env.LLAMA_SERVER_URL),
-      cloudConfigured: Boolean(process.env.CLOUD_API_KEY && process.env.CLOUD_API_URL)
-    },
+    product: 'BIGICO AI',
+    ai: { mode: 'third-party-api-router', providers: availableProviders() },
     timestamp: new Date().toISOString()
   });
 });
@@ -128,76 +127,6 @@ async function loadHistory(sessionId, ownerId) {
   return rows.reverse().map(({ role, content }) => ({ role, content }));
 }
 
-function llamaEndpoint(base) {
-  const clean = base.replace(/\/+$/, '');
-  return clean.endsWith('/v1/chat/completions') ? clean : clean + '/v1/chat/completions';
-}
-
-async function requestJson(url, options, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    const raw = await response.text();
-    let data;
-    try { data = raw ? JSON.parse(raw) : {}; } catch { data = { raw }; }
-    if (!response.ok) {
-      const message = data?.error?.message || data?.error || data?.message || `HTTP ${response.status}`;
-      throw new Error(String(message).slice(0, 500));
-    }
-    return data;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function callLocal(messages) {
-  const base = text(process.env.LLAMA_SERVER_URL, 1000);
-  if (!base) throw new Error('LLAMA_SERVER_URL is not configured.');
-  const data = await requestJson(llamaEndpoint(base), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: 'local-model', messages, temperature: 0.7, stream: false })
-  }, Number(process.env.LLAMA_TIMEOUT_MS || 45000));
-  const answer = data?.choices?.[0]?.message?.content;
-  if (typeof answer !== 'string' || !answer.trim()) throw new Error('Local llama.cpp returned an empty response.');
-  return answer.trim();
-}
-
-async function callCloud(messages) {
-  const endpoint = text(process.env.CLOUD_API_URL, 1000);
-  const key = text(process.env.CLOUD_API_KEY, 2000);
-  if (!endpoint || !key) throw new Error('Cloud fallback is not configured.');
-  const data = await requestJson(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${key}`
-    },
-    body: JSON.stringify({
-      model: text(process.env.CLOUD_MODEL, 120) || 'gpt-4o-mini',
-      messages,
-      temperature: 0.7,
-      stream: false
-    })
-  }, Number(process.env.CLOUD_TIMEOUT_MS || 45000));
-  const answer = data?.choices?.[0]?.message?.content;
-  if (typeof answer !== 'string' || !answer.trim()) throw new Error('Cloud provider returned an empty response.');
-  return answer.trim();
-}
-
-async function routeAi(messages, mode = 'auto') {
-  const errors = [];
-  if (mode !== 'cloud' && process.env.LLAMA_SERVER_URL) {
-    try { return { answer: await callLocal(messages), provider: 'local' }; }
-    catch (error) { errors.push(`local: ${error.message}`); }
-  }
-  try { return { answer: await callCloud(messages), provider: 'cloud' }; }
-  catch (error) { errors.push(`cloud: ${error.message}`); }
-  const error = new Error(`No AI provider is available. ${errors.join(' | ')}`);
-  error.status = 503;
-  throw error;
-}
 
 api.post('/sessions', asyncRoute(async (req, res) => {
   const title = text(req.body?.title, 160) || 'New conversation';
@@ -225,7 +154,7 @@ api.post('/sessions/:sessionId/messages', asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(sessionId)) return res.status(400).json({ error: 'Invalid sessionId.' });
   const role = req.body?.role;
   const content = text(req.body?.content, 100000);
-  const provider = ['local', 'cloud', 'client-local', 'system'].includes(req.body?.provider) ? req.body.provider : 'system';
+  const provider = ['gemini', 'groq', 'openrouter', 'system'].includes(req.body?.provider) ? req.body.provider : 'system';
   if (!['user', 'assistant', 'system'].includes(role) || !content) {
     return res.status(400).json({ error: 'role and content are required.' });
   }
@@ -258,7 +187,7 @@ api.post('/chat', asyncRoute(async (req, res) => {
   await ChatMessage.create({ sessionId: session.id, ownerId: req.ownerId, role: 'user', content: prompt, provider: 'system' });
   let result;
   try {
-    result = await routeAi(messages, req.body?.mode === 'cloud' ? 'cloud' : 'auto');
+    result = await routeAi(messages, { provider: req.body?.provider || 'auto' });
   } catch (error) {
     res.status(error.status || 503).json({ error: error.message, sessionId: session.id });
     return;
@@ -277,7 +206,7 @@ api.post('/chat', asyncRoute(async (req, res) => {
       language: block[1] || 'text', content: block[2].trim()
     });
   }
-  res.json({ sessionId: session.id, reply: result.answer, provider: result.provider });
+  res.json({ sessionId: session.id, reply: result.answer, provider: result.provider, providerName: result.providerName, model: result.model });
 }));
 
 api.get('/memory', asyncRoute(async (req, res) => {
