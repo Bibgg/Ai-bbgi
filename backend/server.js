@@ -83,14 +83,45 @@ const safeEqual = (left, right) => {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
+function signGuestToken(clientId) {
+  const secret = text(process.env.AUTH_JWT_SECRET, 500);
+  if (!secret) throw Object.assign(new Error('Guest authentication is not configured.'), { status: 503 });
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const header = encode({ alg: 'HS256', typ: 'JWT' });
+  const payload = encode({ sub: clientId, iat: now, exp: now + 60 * 60 * 24 * 30 });
+  const unsigned = header + '.' + payload;
+  const signature = crypto.createHmac('sha256', secret).update(unsigned).digest('base64url');
+  return unsigned + '.' + signature;
+}
+
+function verifyGuestToken(token) {
+  const secret = text(process.env.AUTH_JWT_SECRET, 500);
+  if (!secret) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const unsigned = parts[0] + '.' + parts[1];
+  const expected = crypto.createHmac('sha256', secret).update(unsigned).digest();
+  let actual;
+  try { actual = Buffer.from(parts[2], 'base64url'); } catch { return null; }
+  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    if (!payload.sub || !Number.isFinite(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) return null;
+    return payload;
+  } catch { return null; }
+}
+
 function requireApiKey(req, res, next) {
-  const configured = process.env.APP_API_KEY;
-  if (!configured) return res.status(503).json({ error: 'Backend is not configured: APP_API_KEY is missing.' });
-  const supplied = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!supplied || !safeEqual(supplied, configured)) {
-    return res.status(401).json({ error: 'Unauthorized.' });
+  const supplied = (req.get('authorization') || '').replace(/^Bearer\\s+/i, '');
+  const configured = text(process.env.APP_API_KEY, 500);
+  if (configured && supplied && safeEqual(supplied, configured)) {
+    req.ownerId = text(req.get('x-client-id'), 100) || 'default-device';
+    return next();
   }
-  req.ownerId = text(req.get('x-client-id'), 100) || 'default-device';
+  const guest = supplied ? verifyGuestToken(supplied) : null;
+  if (!guest) return res.status(401).json({ error: 'Unauthorized. Sign in or create a guest session.' });
+  req.ownerId = text(guest.sub, 100);
   next();
 }
 
@@ -114,9 +145,21 @@ app.get('/health', (req, res) => {
 
 app.get('/api/health', (req, res) => res.redirect(307, '/health'));
 
+app.post('/api/auth/guest', asyncRoute(async (req, res) => {
+  const requestedId = text(req.body?.clientId, 100);
+  const clientId = /^[A-Za-z0-9_-]{12,100}$/.test(requestedId) ? requestedId : crypto.randomUUID();
+  const token = signGuestToken(clientId);
+  res.status(200).json({ token, clientId, expiresIn: 2592000 });
+}));
+
+
 const api = express.Router();
 api.use(requireApiKey);
 api.use(requireDatabase);
+
+api.get('/models', (req, res) => {
+  res.json({ product: 'BIGICO AI', providers: availableProviders() });
+});
 
 async function loadHistory(sessionId, ownerId) {
   if (!sessionId) return [];
