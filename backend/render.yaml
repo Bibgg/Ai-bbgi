@@ -30,12 +30,12 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-2.5-flash-lite
       - key: OPENROUTER_API_KEY
         sync: false
       - key: OPENROUTER_MODEL
-        value: google/gemma-3-27b-it:free
+        value: openrouter/free
       - key: AI_PROVIDER_ORDER
-        value: groq,gemini,openrouter
+        value: openrouter,gemini,groq
       - key: CORS_ORIGINS
         sync: false
