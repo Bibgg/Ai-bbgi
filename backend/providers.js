@@ -97,10 +97,10 @@ async function callProvider(provider, model, messages) {
     const { system, contents } = geminiContents(messages);
     const payload = { contents, generationConfig: { temperature: 0.7 } };
     if (system) payload.systemInstruction = { parts: [{ text: system }] };
-    const url = `${config.endpoint}${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+    const url = `${config.endpoint}${encodeURIComponent(model)}:generateContent`;
     const data = await fetchJson(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify(payload)
     }, timeoutMs);
     const answer = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('');
@@ -110,7 +110,7 @@ async function callProvider(provider, model, messages) {
 
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` };
   if (provider === 'openrouter') {
-    headers['HTTP-Referer'] = clean(process.env.APP_PUBLIC_URL, 500) || 'https://bigico.ai';
+    headers['HTTP-Referer'] = clean(process.env.APP_PUBLIC_URL, 500) || 'https://github.com/Bibgg/Ai-bbgi';
     headers['X-Title'] = 'BIGICO AI';
   }
   const data = await fetchJson(config.endpoint, {
