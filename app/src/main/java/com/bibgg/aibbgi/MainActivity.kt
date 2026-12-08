@@ -42,7 +42,6 @@ class MainActivity : AppCompatActivity() {
         setSupportActionBar(binding.toolbar)
         binding.sendButton.setOnClickListener { sendMessage() }
         sessionId = SecurePrefs.get(this).getString(SettingsActivity.KEY_SESSION_ID, null)
-        showText("assistant", "नमस्ते! मैं BIGICO AI हूँ। अपने सवाल पूछें — उपलब्ध third-party AI providers में से backend अपने आप सही provider चुनेगा।")
         restoreSessionHistory()
     }
 
@@ -77,6 +76,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         binding.messageInput.setText("")
+        binding.welcomePanel.visibility = View.GONE
         showText("user", prompt)
         busy = true
         binding.sendButton.isEnabled = false
@@ -136,6 +136,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 runOnUiThread {
                     binding.messageList.removeAllViews()
+                    if (restored.isNotEmpty()) binding.welcomePanel.visibility = View.GONE
                     restored.forEach { (role, content) ->
                         if (role == "assistant") showAssistant(content) else showText("user", content)
                     }
