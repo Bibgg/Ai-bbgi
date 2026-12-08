@@ -9,6 +9,7 @@ const helmet = require('helmet');
 const mongoose = require('mongoose');
 const { rateLimit } = require('express-rate-limit');
 const { Octokit } = require('@octokit/rest');
+const { routeAi, availableProviders } = require('./providers');
 
 const app = express();
 app.disable('x-powered-by');
@@ -23,7 +24,7 @@ const allowedOrigins = (process.env.CORS_ORIGINS || '')
 app.use(cors({
   origin(origin, callback) {
     // Native Android requests do not send Origin. Browser origins must be explicitly allow-listed.
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    if (!origin || allowedOrigins.includes(origin) || (process.env.NODE_ENV !== 'production' && ['http://localhost:5173', 'http://127.0.0.1:5173'].includes(origin))) return callback(null, true);
     return callback(new Error('Origin is not allowed by CORS'));
   },
   methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
@@ -43,7 +44,7 @@ const messageSchema = new mongoose.Schema({
   ownerId: { type: String, required: true, index: true },
   role: { type: String, enum: ['user', 'assistant', 'system'], required: true },
   content: { type: String, required: true, maxlength: 100000 },
-  provider: { type: String, enum: ['local', 'cloud', 'client-local', 'system'], default: 'system' },
+  provider: { type: String, enum: ['gemini', 'groq', 'openrouter', 'system'], default: 'system' },
   createdAt: { type: Date, default: Date.now, index: true }
 }, { versionKey: false });
 
@@ -82,14 +83,47 @@ const safeEqual = (left, right) => {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
+function signGuestToken(clientId) {
+  const secret = text(process.env.AUTH_JWT_SECRET, 500);
+  if (!secret) throw Object.assign(new Error('Guest authentication is not configured.'), { status: 503 });
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const header = encode({ alg: 'HS256', typ: 'JWT' });
+  const payload = encode({ sub: clientId, iat: now, exp: now + 60 * 60 * 24 * 30 });
+  const unsigned = header + '.' + payload;
+  const signature = crypto.createHmac('sha256', secret).update(unsigned).digest('base64url');
+  return unsigned + '.' + signature;
+}
+
+function verifyGuestToken(token) {
+  const secret = text(process.env.AUTH_JWT_SECRET, 500);
+  if (!secret) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const unsigned = parts[0] + '.' + parts[1];
+  const expected = crypto.createHmac('sha256', secret).update(unsigned).digest();
+  let actual;
+  try { actual = Buffer.from(parts[2], 'base64url'); } catch { return null; }
+  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return null;
+  try {
+    const header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+    if (header.alg !== 'HS256' || header.typ !== 'JWT') return null;
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    if (!payload.sub || !Number.isFinite(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) return null;
+    return payload;
+  } catch { return null; }
+}
+
 function requireApiKey(req, res, next) {
-  const configured = process.env.APP_API_KEY;
-  if (!configured) return res.status(503).json({ error: 'Backend is not configured: APP_API_KEY is missing.' });
-  const supplied = (req.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!supplied || !safeEqual(supplied, configured)) {
-    return res.status(401).json({ error: 'Unauthorized.' });
+  const supplied = (req.get('authorization') || '').replace(/^Bearer\\s+/i, '');
+  const configured = text(process.env.APP_API_KEY, 500);
+  if (configured && supplied && safeEqual(supplied, configured)) {
+    req.ownerId = text(req.get('x-client-id'), 100) || 'default-device';
+    return next();
   }
-  req.ownerId = text(req.get('x-client-id'), 100) || 'default-device';
+  const guest = supplied ? verifyGuestToken(supplied) : null;
+  if (!guest) return res.status(401).json({ error: 'Unauthorized. Sign in or create a guest session.' });
+  req.ownerId = text(guest.sub, 100);
   next();
 }
 
@@ -105,19 +139,29 @@ app.get('/health', (req, res) => {
     ok: true,
     service: 'ai-bbgi-backend',
     database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-    ai: {
-      localConfigured: Boolean(process.env.LLAMA_SERVER_URL),
-      cloudConfigured: Boolean(process.env.CLOUD_API_KEY && process.env.CLOUD_API_URL)
-    },
+    product: 'BIGICO AI',
+    ai: { mode: 'third-party-api-router', providers: availableProviders() },
     timestamp: new Date().toISOString()
   });
 });
 
 app.get('/api/health', (req, res) => res.redirect(307, '/health'));
 
+app.post('/api/auth/guest', asyncRoute(async (req, res) => {
+  const requestedId = text(req.body?.clientId, 100);
+  const clientId = /^[A-Za-z0-9_-]{12,100}$/.test(requestedId) ? requestedId : crypto.randomUUID();
+  const token = signGuestToken(clientId);
+  res.status(200).json({ token, clientId, expiresIn: 2592000 });
+}));
+
+
 const api = express.Router();
 api.use(requireApiKey);
 api.use(requireDatabase);
+
+api.get('/models', (req, res) => {
+  res.json({ product: 'BIGICO AI', providers: availableProviders() });
+});
 
 async function loadHistory(sessionId, ownerId) {
   if (!sessionId) return [];
@@ -128,76 +172,6 @@ async function loadHistory(sessionId, ownerId) {
   return rows.reverse().map(({ role, content }) => ({ role, content }));
 }
 
-function llamaEndpoint(base) {
-  const clean = base.replace(/\/+$/, '');
-  return clean.endsWith('/v1/chat/completions') ? clean : clean + '/v1/chat/completions';
-}
-
-async function requestJson(url, options, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    const raw = await response.text();
-    let data;
-    try { data = raw ? JSON.parse(raw) : {}; } catch { data = { raw }; }
-    if (!response.ok) {
-      const message = data?.error?.message || data?.error || data?.message || `HTTP ${response.status}`;
-      throw new Error(String(message).slice(0, 500));
-    }
-    return data;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function callLocal(messages) {
-  const base = text(process.env.LLAMA_SERVER_URL, 1000);
-  if (!base) throw new Error('LLAMA_SERVER_URL is not configured.');
-  const data = await requestJson(llamaEndpoint(base), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: 'local-model', messages, temperature: 0.7, stream: false })
-  }, Number(process.env.LLAMA_TIMEOUT_MS || 45000));
-  const answer = data?.choices?.[0]?.message?.content;
-  if (typeof answer !== 'string' || !answer.trim()) throw new Error('Local llama.cpp returned an empty response.');
-  return answer.trim();
-}
-
-async function callCloud(messages) {
-  const endpoint = text(process.env.CLOUD_API_URL, 1000);
-  const key = text(process.env.CLOUD_API_KEY, 2000);
-  if (!endpoint || !key) throw new Error('Cloud fallback is not configured.');
-  const data = await requestJson(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${key}`
-    },
-    body: JSON.stringify({
-      model: text(process.env.CLOUD_MODEL, 120) || 'gpt-4o-mini',
-      messages,
-      temperature: 0.7,
-      stream: false
-    })
-  }, Number(process.env.CLOUD_TIMEOUT_MS || 45000));
-  const answer = data?.choices?.[0]?.message?.content;
-  if (typeof answer !== 'string' || !answer.trim()) throw new Error('Cloud provider returned an empty response.');
-  return answer.trim();
-}
-
-async function routeAi(messages, mode = 'auto') {
-  const errors = [];
-  if (mode !== 'cloud' && process.env.LLAMA_SERVER_URL) {
-    try { return { answer: await callLocal(messages), provider: 'local' }; }
-    catch (error) { errors.push(`local: ${error.message}`); }
-  }
-  try { return { answer: await callCloud(messages), provider: 'cloud' }; }
-  catch (error) { errors.push(`cloud: ${error.message}`); }
-  const error = new Error(`No AI provider is available. ${errors.join(' | ')}`);
-  error.status = 503;
-  throw error;
-}
 
 api.post('/sessions', asyncRoute(async (req, res) => {
   const title = text(req.body?.title, 160) || 'New conversation';
@@ -225,7 +199,7 @@ api.post('/sessions/:sessionId/messages', asyncRoute(async (req, res) => {
   if (!mongoose.isValidObjectId(sessionId)) return res.status(400).json({ error: 'Invalid sessionId.' });
   const role = req.body?.role;
   const content = text(req.body?.content, 100000);
-  const provider = ['local', 'cloud', 'client-local', 'system'].includes(req.body?.provider) ? req.body.provider : 'system';
+  const provider = ['gemini', 'groq', 'openrouter', 'system'].includes(req.body?.provider) ? req.body.provider : 'system';
   if (!['user', 'assistant', 'system'].includes(role) || !content) {
     return res.status(400).json({ error: 'role and content are required.' });
   }
@@ -258,7 +232,7 @@ api.post('/chat', asyncRoute(async (req, res) => {
   await ChatMessage.create({ sessionId: session.id, ownerId: req.ownerId, role: 'user', content: prompt, provider: 'system' });
   let result;
   try {
-    result = await routeAi(messages, req.body?.mode === 'cloud' ? 'cloud' : 'auto');
+    result = await routeAi(messages, { provider: req.body?.provider || 'auto' });
   } catch (error) {
     res.status(error.status || 503).json({ error: error.message, sessionId: session.id });
     return;
@@ -277,7 +251,7 @@ api.post('/chat', asyncRoute(async (req, res) => {
       language: block[1] || 'text', content: block[2].trim()
     });
   }
-  res.json({ sessionId: session.id, reply: result.answer, provider: result.provider });
+  res.json({ sessionId: session.id, reply: result.answer, provider: result.provider, providerName: result.providerName, model: result.model });
 }));
 
 api.get('/memory', asyncRoute(async (req, res) => {
@@ -373,7 +347,7 @@ async function connectMongo() {
   }
   try {
     await mongoose.connect(uri, {
-      dbName: process.env.MONGODB_DB_NAME || 'AIBBGI',
+      dbName: process.env.MONGODB_DB_NAME || 'KedarAI',
       serverSelectionTimeoutMS: 10000,
       maxPoolSize: 10,
       minPoolSize: 0

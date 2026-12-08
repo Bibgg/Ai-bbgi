@@ -26,8 +26,6 @@ class SettingsActivity : AppCompatActivity() {
             prefs.getString(KEY_BACKEND_URL, DEFAULT_BACKEND_URL)
         )
         binding.apiKeyInput.setText(prefs.getString(KEY_API_KEY, ""))
-        binding.localModeCheck.isChecked = prefs.getBoolean(KEY_LOCAL_MODE, false)
-        binding.llamaUrlInput.setText(prefs.getString(KEY_LLAMA_URL, ""))
         binding.repoInput.setText(prefs.getString(KEY_GITHUB_REPO, "Bibgg/Ai-bbgi"))
         binding.githubTokenInput.setText(prefs.getString(KEY_GITHUB_TOKEN, ""))
 
@@ -49,8 +47,6 @@ class SettingsActivity : AppCompatActivity() {
             prefs.edit()
                 .putString(KEY_BACKEND_URL, backend.ifBlank { DEFAULT_BACKEND_URL })
                 .putString(KEY_API_KEY, binding.apiKeyInput.text?.toString()?.trim().orEmpty())
-                .putBoolean(KEY_LOCAL_MODE, binding.localModeCheck.isChecked)
-                .putString(KEY_LLAMA_URL, binding.llamaUrlInput.text?.toString()?.trim().orEmpty().trimEnd('/'))
                 .putString(KEY_GITHUB_REPO, repo.ifBlank { "Bibgg/Ai-bbgi" })
                 .putString(KEY_GITHUB_TOKEN, binding.githubTokenInput.text?.toString()?.trim().orEmpty())
                 .apply()
@@ -97,8 +93,6 @@ class SettingsActivity : AppCompatActivity() {
         const val DEFAULT_BACKEND_URL = "https://ai-bbgi-privateai-api.onrender.com"
         const val KEY_BACKEND_URL = "backend_url"
         const val KEY_API_KEY = "api_key"
-        const val KEY_LOCAL_MODE = "local_mode"
-        const val KEY_LLAMA_URL = "llama_url"
         const val KEY_GITHUB_REPO = "github_repo"
         const val KEY_GITHUB_TOKEN = "github_token"
         const val KEY_CLIENT_ID = "client_id"

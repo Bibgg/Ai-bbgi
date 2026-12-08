@@ -1,41 +1,229 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="#111318" android:orientation="vertical">
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#080B12"
+    android:orientation="vertical">
+
     <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar" android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize" android:background="#191C23"
-        app:title="Ai-BBGI" app:titleTextColor="#FFFFFF" />
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="#0C111B"
+        app:title="BIGICO AI"
+        app:titleTextColor="#F4F5FB"
+        app:subtitle="INTELLIGENCE, CONNECTED"
+        app:subtitleTextColor="#8490A5" />
+
     <TextView
-        android:id="@+id/providerStatus" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:paddingStart="16dp"
-        android:paddingTop="7dp" android:paddingEnd="16dp" android:paddingBottom="7dp"
-        android:text="Ready · Configure backend in Settings"
-        android:textColor="#B9A6FF" android:textSize="12sp" />
+        android:id="@+id/providerStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0C111B"
+        android:paddingStart="18dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="10dp"
+        android:text="BIGICO AI  ·  MULTI-MODEL WORKSPACE"
+        android:textColor="#8FE1D3"
+        android:textSize="9sp"
+        android:letterSpacing="0.12" />
+
     <ScrollView
-        android:id="@+id/chatScroll" android:layout_width="match_parent"
-        android:layout_height="0dp" android:layout_weight="1"
-        android:fillViewport="true" android:overScrollMode="never">
+        android:id="@+id/chatScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:overScrollMode="never">
+
         <LinearLayout
-            android:id="@+id/messageList" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical"
-            android:paddingStart="12dp" android:paddingTop="8dp"
-            android:paddingEnd="12dp" android:paddingBottom="12dp" />
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="20dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="16dp">
+
+            <LinearLayout
+                android:id="@+id/welcomePanel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="22dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="✦  YOUR INTELLIGENCE HUB"
+                    android:textColor="#A995FF"
+                    android:textSize="9sp"
+                    android:letterSpacing="0.16"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:text="One mind.\nInfinite ways forward."
+                    android:textColor="#F5F5FB"
+                    android:textSize="32sp"
+                    android:fontFamily="sans"
+                    android:textStyle="bold"
+                    android:lineSpacingExtra="2dp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginBottom="22dp"
+                    android:text="Think through ideas, solve problems and create what matters — all in one AI workspace."
+                    android:textColor="#929CAF"
+                    android:textSize="13sp"
+                    android:lineSpacingExtra="3dp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="EXPLORE YOUR WORKSPACE"
+                    android:textColor="#8C81D9"
+                    android:textSize="9sp"
+                    android:letterSpacing="0.15"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:layout_marginBottom="12dp"
+                    android:text="What would you like to do?"
+                    android:textColor="#E8EBF4"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <include layout="@layout/item_ai_tool_image" />
+                    <include layout="@layout/item_ai_tool_voice" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="9dp"
+                    android:orientation="horizontal">
+
+                    <include layout="@layout/item_ai_tool_files" />
+                    <include layout="@layout/item_ai_tool_code" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="9dp"
+                    android:orientation="horizontal">
+
+                    <include layout="@layout/item_ai_tool_search" />
+                    <include layout="@layout/item_ai_tool_connect" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:text="OR START WITH A QUESTION"
+                    android:textColor="#758197"
+                    android:textSize="9sp"
+                    android:letterSpacing="0.14"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="9dp"
+                    android:background="#121927"
+                    android:padding="13dp"
+                    android:text="✳   Turn an idea into a practical plan"
+                    android:textColor="#B9C3D3"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="7dp"
+                    android:background="#121927"
+                    android:padding="13dp"
+                    android:text="◌   Explain something in simple language"
+                    android:textColor="#B9C3D3"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/messageList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingTop="4dp"
+                android:paddingBottom="12dp" />
+        </LinearLayout>
     </ScrollView>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:background="#191C23" android:gravity="center_vertical"
-        android:orientation="horizontal" android:padding="10dp">
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/messageInput" android:layout_width="0dp"
-            android:layout_height="wrap_content" android:layout_weight="1"
-            android:background="@drawable/input_background" android:hint="Message Ai-BBGI…"
-            android:inputType="textCapSentences|textMultiLine" android:maxLines="5"
-            android:minLines="1" android:padding="13dp" android:textColor="#FFFFFF"
-            android:textColorHint="#9297A3" android:textSize="15sp" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/sendButton" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:layout_marginStart="8dp"
-            android:minWidth="0dp" android:text="Send" app:cornerRadius="14dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#0D1420"
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="10dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/messageInput"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/input_background"
+                android:hint="Ask BIGICO AI anything..."
+                android:inputType="textCapSentences|textMultiLine"
+                android:maxLines="5"
+                android:minLines="1"
+                android:padding="14dp"
+                android:textColor="#F4F5FB"
+                android:textColorHint="#778398"
+                android:textSize="14sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/sendButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:text="↑"
+                android:textSize="22sp"
+                app:backgroundTint="#8069DF"
+                app:cornerRadius="15dp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:gravity="center"
+            android:text="✧  BIGICO AI CAN MAKE MISTAKES · VERIFY IMPORTANT INFORMATION"
+            android:textColor="#687488"
+            android:textSize="8sp"
+            android:letterSpacing="0.04" />
     </LinearLayout>
 </LinearLayout>
