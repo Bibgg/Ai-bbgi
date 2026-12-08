@@ -16,14 +16,14 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
 
 function renderMarkdown(source) {
   return escapeHtml(source)
-    .replace(/```([\\w.+-]*)\\n([\\s\\S]*?)```/g, (_, lang, code) =>
+    .replace(/```([\w.+-]*)\n([\s\S]*?)```/g, (_, lang, code) =>
       `<pre class="code"><div class="code-head">${escapeHtml(lang || 'code')}</div><code>${code.trimEnd()}</code></pre>`)
     .replace(/^### (.*)$/gm, '<h3>$1</h3>')
     .replace(/^## (.*)$/gm, '<h2>$1</h2>')
     .replace(/^# (.*)$/gm, '<h1>$1</h1>')
-    .replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>')
-    .replace(/\\*(.*?)\\*/g, '<em>$1</em>')
-    .replace(/\\n/g, '<br>');
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+    .replace(/\n/g, '<br>');
 }
 
 async function ensureAuth() {
@@ -146,7 +146,7 @@ function renderMessages() {
     <article class="message ${message.role === 'user' ? 'user-message' : 'assistant-message'}">
       <div class="message-avatar ${message.role === 'user' ? 'user-avatar' : ''}">${message.role === 'user' ? 'Y' : 'B'}</div>
       <div class="message-content"><div class="message-author">${message.role === 'user' ? 'You' : 'BIGICO AI'} ${message.provider ? `<span class="provider-tag">${escapeHtml(message.provider)}</span>` : ''}</div>
-      <div class="message-body">${message.role === 'assistant' ? renderMarkdown(message.content) : escapeHtml(message.content).replace(/\\n/g, '<br>')}</div></div>
+    .replace(/\n/g, '<br>');
     </article>`).join('');
   host.scrollTop = host.scrollHeight;
 }
